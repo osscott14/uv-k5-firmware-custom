@@ -1945,8 +1945,8 @@ void BK4819_stop_tones(const bool tx)
         // disable the 300Hz HPF and FM pre-emphasis filter
         //
         const uint16_t filt_val = BK4819_ReadRegister(0x2B);
-        BK4819_WriteRegister(0x2B, (1u << 2) | (1u << 0));
-
+        BK4819_WriteRegister(0x2B, (1u << 2) | (1u << 0));    // Flat TX audio (300 Hz HPF and TX pre-emphasis disabled) Motorola's flat FFSK standard.
+     //   BK4819_WriteRegister(0x2B, (1u << 2));              // Flat TX audio (300 Hz HPF and TX pre-emphasis enabled) 
         // *******************************************
         // setup the FFSK modem as best we can for MDC1200
 
@@ -2030,7 +2030,7 @@ void BK4819_stop_tones(const bool tx)
             ( 0u << 15) |    // 0
             ( 0u <<  8) |    // 0
             ( 1u <<  7) |    // 1
-            (96u <<  0));    // 96
+            (120 <<  0));    // 120 to match motorola deviation level
 //			(127u <<  0));
 
         // REG_59
@@ -2067,7 +2067,10 @@ void BK4819_stop_tones(const bool tx)
                     (0u <<  4) |   // 0 ~ 15  preamble length .. bit toggling
                     (1u <<  3) |   // 0/1     sync length
                     (0u <<  0);    // 0 ~ 7   ???
-        fsk_reg59 |= long_preamble ? 15u << 4 : 3u << 4;
+        
+        // fsk_reg59 |= long_preamble ? 15u << 4 : 3u << 4;
+        // Force shortest 1-byte hardware preamble so EOT beats the repeater's PL dropout gate:
+        fsk_reg59 |= (0u << 4);
 
         // Set packet length (not including pre-amble and sync bytes that we can't seem to disable)
         BK4819_WriteRegister(0x5D, ((size - 1) << 8));
