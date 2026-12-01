@@ -2182,6 +2182,10 @@ void BK4819_stop_tones(const bool tx)
 
         //BK4819_ExitTxMute();
         BK4819_WriteRegister(0x50, 0x3B20);  // 0011 1011 0010 0000
+
+        // Hold silent carrier + active CTCSS for 300ms so receiving radios re-lock PL
+        // before the CTCSS reverse burst drops the carrier (eliminates simplex squelch crash)
+        SYSTEM_DelayMs(300);
     }
 #endif
 
