@@ -327,6 +327,7 @@ void BK4819_InitAGC(bool amModulation) {
 
 }
 
+static bool m_is_eot = false;
 
 void BK4819_PlayRoger(void) {
 #ifdef ENABLE_MESSENGER
@@ -341,7 +342,9 @@ void BK4819_PlayRoger(void) {
 
     ) {
 
-        BK4819_send_MDC1200(MDC1200_OP_CODE_POST_ID, 0x00, gEeprom.MDC1200_ID, false);
+     m_is_eot = true;
+     BK4819_send_MDC1200(MDC1200_OP_CODE_POST_ID, 0x00, gEeprom.MDC1200_ID, false);
+     m_is_eot = false; 
 
 #ifdef ENABLE_MDC1200_SIDE_BEEP
         BK4819_start_tone(880, 10, true, true);
@@ -1417,9 +1420,10 @@ void BK4819_PlayCDCSSTail(void) {
 
 void BK4819_PlayCTCSSTail(void) {
 #ifdef ENABLE_CTCSS_TAIL_PHASE_SHIFT
-    //BK4819_GenTail(1);     // 120° phase shift
-        BK4819_GenTail(2);       // 180° phase shift
-        //BK4819_GenTail(3);     // 240° phase shift
+    //BK4819_GenTail(1);     // 120° phase shift (Does not work)
+    //BK4819_GenTail(2);     // 180° phase shift (Does not work)
+    //BK4819_GenTail(3);     // 240° phase shift (Does not work)
+      BK4819_GenTail(4);     // 55Hz tone freq  (Works to eliminate squelch crash on repeater output)
 #else
     BK4819_GenTail(4);       // 55Hz tone freq
 #endif
@@ -2158,9 +2162,10 @@ void BK4819_stop_tones(const bool tx)
         // restore TX/RX filtering
         BK4819_WriteRegister(0x2B, filt_val);
 
-        // restore the CTCSS/CDCSS setting
-        BK4819_WriteRegister(0x51, css_val);
-
+        // restore the CTCSS/CDCSS setting but only for BOT to maintain proper PL. On EOT don't restore PL. Avoids unkey/keyup/unkey when the PL is interrupted/restored for the tail MDC play )
+        if (!m_is_eot)
+            BK4819_WriteRegister(0x51, css_val);
+       
         //BK4819_EnterTxMute();
         BK4819_WriteRegister(0x50, 0xBB20); // 1011 1011 0010 0000
 
