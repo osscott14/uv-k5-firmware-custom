@@ -1910,6 +1910,10 @@ void BK4819_stop_tones(const bool tx)
 #endif
 //		SYSTEM_DelayMs(2);
 
+// On BOT (Pre), hold carrier + CTCSS for 150ms so receiving radios open PL squelch before MDC starts
+        if (!m_is_eot)
+            SYSTEM_DelayMs(950);  // Wait enough time for local repeater to open PL gate (150ms) + (300ms) for linked repeaters to account for network lag
+
         // REG_51
         //
         // <15>  TxCTCSS/CDCSS   0 = disable 1 = Enable
