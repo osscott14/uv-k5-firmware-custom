@@ -1934,6 +1934,8 @@ void BK4819_stop_tones(const bool tx)
             //BK4819_WriteRegister(0x40, (3u << 12) | (deviation & 0xfff));
             BK4819_WriteRegister(0x40, (dev_val & 0xf000) | (deviation & 0xfff));
         }
+        // <--- SB EDIT 1: Add delay so TX_DSP and AF_DAC settle at full deviation before FSK starts 
+        SYSTEM_DelayMs(5);
 
         // REG_2B   0
         //
@@ -1949,8 +1951,8 @@ void BK4819_stop_tones(const bool tx)
         // disable the 300Hz HPF and FM pre-emphasis filter
         //
         const uint16_t filt_val = BK4819_ReadRegister(0x2B);
-        BK4819_WriteRegister(0x2B, (1u << 2) | (1u << 0));    // Flat TX audio (300 Hz HPF and TX pre-emphasis disabled) Motorola's flat FFSK standard.
-     //   BK4819_WriteRegister(0x2B, (1u << 2));              // Flat TX audio (300 Hz HPF and TX pre-emphasis enabled) 
+        // BK4819_WriteRegister(0x2B, (1u << 2) | (1u << 0));  // TX audio flat (300 Hz HPF and TX pre-emphasis disabled) 
+           BK4819_WriteRegister(0x2B, (1u << 2));              // SB EDIT 2: TX audio emphasized (300 Hz HPF disabled, TX pre-emphasis left enabled) Motorola's FFSK standard.
         // *******************************************
         // setup the FFSK modem as best we can for MDC1200
 
@@ -2034,7 +2036,7 @@ void BK4819_stop_tones(const bool tx)
             ( 0u << 15) |    // 0
             ( 0u <<  8) |    // 0
             ( 1u <<  7) |    // 1
-            (120 <<  0));    // 120 to match motorola deviation level
+            (100u <<  0));    // 96u to match motorola deviation level
 //			(127u <<  0));
 
         // REG_59
@@ -2069,7 +2071,8 @@ void BK4819_stop_tones(const bool tx)
                     (0u <<  9) |   // 0/1     1 = invert data when TX
                     (0u <<  8) |   // 0/1     ???
                     (0u <<  4) |   // 0 ~ 15  preamble length .. bit toggling
-                    (1u <<  3) |   // 0/1     sync length
+        //          (1u <<  3) |   // 0/1     sync length
+                    (0u <<  3) |   // <--- SB EDIT 3A: Changed from (1u << 3) to (0u << 3) for 2-byte sync instead of 4-byte        
                     (0u <<  0);    // 0 ~ 7   ???
         
         // fsk_reg59 |= long_preamble ? 15u << 4 : 3u << 4;
@@ -2084,9 +2087,11 @@ void BK4819_stop_tones(const bool tx)
         // <15:8> 0x55 FSK Sync Byte 0 (Sync Byte 0 first, then 1,2,3)
         // <7:0>  0x55 FSK Sync Byte 1
         //
-        BK4819_WriteRegister(0x5A, 0x0000);                   // bytes 1 & 2
-
-        // REG_5B
+        // BK4819_WriteRegister(0x5A, 0x0000);                   // bytes 0 & 1
+        // <--- SB EDIT 3B: Changed from 0x0000 to 0x5555 so sync bytes match alternating MDC-1200 bit sync
+        BK4819_WriteRegister(0x5A, 0x5555);                   // bytes 0 & 1
+        
+        // REG_5B               (Ignored now that we changed sync bytes from 4 to 2)
         //
         // <15:8> 0x55 FSK Sync Byte 2 (Sync Byte 0 first, then 1,2,3)
         // <7:0>  0xAA FSK Sync Byte 3

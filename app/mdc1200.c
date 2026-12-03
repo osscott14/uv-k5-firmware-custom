@@ -220,8 +220,13 @@ unsigned int MDC1200_encode_single_packet(void *data, const uint8_t op, const ui
     uint16_t crc;
     uint8_t *p = (uint8_t *) data;
 
-    memcpy(p, mdc1200_pre_amble, sizeof(mdc1200_pre_amble));
-    p += sizeof(mdc1200_pre_amble);
+    // memcpy(p, mdc1200_pre_amble, sizeof(mdc1200_pre_amble));
+    // p += sizeof(mdc1200_pre_amble);
+    // <--- SBEDIT 4: (Keep 1 software preamble byte + 3 hardware preamble/sync bytes = 4 total bytes / ~133ms burst):
+    const unsigned int pre_len = (sizeof(mdc1200_pre_amble) > 1) ? 1 : sizeof(mdc1200_pre_amble);
+    memcpy(p, mdc1200_pre_amble, pre_len);
+    p += pre_len;
+
     memcpy(p, mdc1200_sync, sizeof(mdc1200_sync));
     p += sizeof(mdc1200_sync);
 
