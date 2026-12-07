@@ -199,6 +199,7 @@ typedef struct {
     POWER_OnDisplayMode_t POWER_ON_DISPLAY_MODE;
 #endif
     ROGER_Mode_t          ROGER;
+    bool                  SIDE_TONE;
     uint8_t               REPEATER_TAIL_TONE_ELIMINATION;
 #ifdef ENABLE_CUSTOM_SIDEFUNCTIONS
     uint8_t               KEY_1_SHORT_PRESS_ACTION;

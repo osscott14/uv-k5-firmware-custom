@@ -31,6 +31,7 @@
 #define 自动背光 "BackLt"
 #define 背光亮度 "Light"
 #define 首尾音 "Roger"
+#define 侧音   "SideTn"    // EDIT SB
 #define MDC_ID "MDC ID"
 #define 尾音消除 "STE"
 #define 过中继尾音消除 "RP STE"
@@ -177,6 +178,7 @@
 #define 自动背光  "\x95\x96\x97\x98"
 #define 背光亮度  "\x97\x98\x99\x9A"
 #define 首尾音  "\x9B\x9C\x0B"
+#define 侧音 "SideTn"      // EDIT SB
 #define MDC_ID  "\x4D\x44\x43\x20\x49\x44"
 #define 尾音消除  "\x9C\x0B\x9D\x1F"
 #define 过中继尾音消除  "\x9E\x9F\xA0\x9C\x0B\x9D\x1F"
@@ -331,6 +333,7 @@
 #define 自动背光 "\xD7\xD4\xB6\xAF\xB1\xB3\xB9\xE2"
 #define 背光亮度 "\xB1\xB3\xB9\xE2\xC1\xC1\xB6\xC8"
 #define 首尾音 "\xCA\xD7\xCE\xB2\xD2\xF4"
+#define 侧音 "SideTn"               //EDIT SB
 #define MDC_ID "\x4D\x44\x43\x20\x49\x44"
 #define 尾音消除 "\xCE\xB2\xD2\xF4\xCF\xFB\xB3\xFD"
 #define 过中继尾音消除 "\xB9\xFD\xD6\xD0\xBC\xCC\xCE\xB2\xD2\xF4\xCF\xFB\xB3\xFD"

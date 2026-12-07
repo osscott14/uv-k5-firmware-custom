@@ -112,6 +112,7 @@ enum {
 #endif
 
     MENU_ROGER,
+    MENU_SIDETONE,    // EDIT SB
     // MENU_VOL,
     //MENU_BAT_TXT,
     //MENU_AM,

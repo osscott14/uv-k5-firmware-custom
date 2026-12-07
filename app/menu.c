@@ -238,6 +238,12 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax) {
             *pMax = ARRAY_SIZE(gSubMenu_ROGER) - 1;
 #endif
             break;
+
+        case MENU_SIDETONE:         //EDIT SB firmware's generic Up/Down handler automatically wraps between 0 (OFF) and 1 (ON)!
+            *pMin = 0;
+            *pMax = 1;
+            break;
+
 #if ENABLE_CHINESE_FULL == 4
 
             case MENU_PONMSG:
@@ -771,6 +777,10 @@ void MENU_AcceptSetting(void) {
             gEeprom.ROGER = gSubMenuSelection;
             break;
 
+        case MENU_SIDETONE:
+            gEeprom.SIDE_TONE = gSubMenuSelection;
+            break;
+
 //		case MENU_AM:
 //			gTxVfo->Modulation     = gSubMenuSelection;
 //			gRequestSaveChannel = 1;
@@ -1148,6 +1158,10 @@ void MENU_ShowCurrentSetting(void) {
 #endif
         case MENU_ROGER:
             gSubMenuSelection = gEeprom.ROGER;
+            break;
+
+        case MENU_SIDETONE:
+            gSubMenuSelection = gEeprom.SIDE_TONE;
             break;
 
 //		case MENU_AM:

@@ -82,6 +82,7 @@ const t_menu_item MenuList[] =
                 {/*"MDCID",*/  VOICE_ID_INVALID, MENU_MDC_ID, MDC_ID},
 
                 {/*"Roger",*/  VOICE_ID_INVALID, MENU_ROGER, 首尾音},
+                {/*"SideTn",*/ VOICE_ID_INVALID, MENU_SIDETONE, 侧音},
 
                 {/*"STE",*/    VOICE_ID_INVALID, MENU_STE, 尾音消除},
                 {/*"RP STE",*/ VOICE_ID_INVALID, MENU_RP_STE, 过中继尾音消除},
@@ -1317,6 +1318,10 @@ void UI_DisplayMenu(void) {
 
             break;
 
+        case MENU_SIDETONE:                                 // EDIT SB
+            strcpy(String, gSubMenu_OFF_ON[gSubMenuSelection]); // EDIT SB
+            break;                                          // EDIT SB
+            
 //        case MENU_VOL:
 //            sprintf(String, "%u.%02uV\n%u%%",
 //                    gBatteryVoltageAverage / 100, gBatteryVoltageAverage % 100,
