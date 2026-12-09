@@ -411,27 +411,31 @@ uint8_t contact_num=0;
 void mdc1200_update_contact_num()
 {
     EEPROM_ReadBuffer(MDC_NUM_ADD, (uint8_t *)&contact_num, 1);
-    if(contact_num>MAX_CONTACT_NUM)contact_num=0;
+    if (contact_num == 0xFF) contact_num = 0;
+    else if (contact_num > MAX_CONTACT_NUM) contact_num = MAX_CONTACT_NUM;
 }
+
 bool mdc1200_contact_find(uint16_t mdc_id, char *contact) {
     mdc1200_update_contact_num();
     uint16_t add = 0x1D00;
     for (uint8_t i = 0; i < contact_num; i++) {
-        uint8_t read_once[16]={0};
+        uint8_t read_once[16] = {0};
 
-        EEPROM_ReadBuffer(add , read_once, 16);
-        if (mdc_id == (uint16_t) (read_once[1] | (read_once[0] << 8))) {
+        EEPROM_ReadBuffer(add, read_once, 16);
+        if (mdc_id == (uint16_t)(read_once[1] | (read_once[0] << 8))) {
+            memset(contact, ' ', 14);
             for (int j = 0; j < 14; ++j) {
-                if(read_once[2+j]<' '||read_once[2+j]>'~')
+                uint8_t c = read_once[2 + j];
+                if (c == 0x00 || c == 0xFF)
+                    break;
+                if (c < ' ' || c > '~')
                     return false;
+                contact[j] = (char)c;
             }
-
-            memcpy(contact,read_once+2,14);
-
             return true;
         }
-                add+=16;
-        if(add==0x1E00)add=0X1F90;
+        add += 16;
+        if (add == 0x1E00) add = 0x1F90;
     }
     return false;
 }

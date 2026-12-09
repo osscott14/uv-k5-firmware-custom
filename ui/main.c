@@ -343,6 +343,38 @@ void UI_MAIN_TimeSlice500ms(void) {
     }
 }
 // ***************************************************************************
+static void draw_contact_2x_bold(const char *s, uint8_t dst_line) {
+    const uint8_t char_width = ARRAY_SIZE(gFontSmall[0]); // 6
+    const uint8_t step = char_width + 2;                  // 8: +1 smear, +1 gap
+    size_t len = strlen(s);
+    if (len > 14) len = 14;
+
+    uint8_t total_w = (uint8_t)(len * step);
+    uint8_t x = (total_w < 128) ? (uint8_t)((128 - total_w) / 2) : 0;
+
+    for (size_t i = 0; i < len; i++, x += step) {
+        if (s[i] <= ' ') continue;
+        unsigned int idx = (unsigned int)s[i] - ' ' - 1;
+        if (idx >= ARRAY_SIZE(gFontSmall)) continue;
+
+        uint8_t prev = 0;
+        for (uint8_t col = 0; col <= char_width; col++) {
+            uint8_t raw = (col < char_width) ? gFontSmall[idx][col] : 0;
+            uint8_t b = (uint8_t)(raw | prev);
+            prev = raw;
+
+            uint8_t lo = 0, hi = 0;
+            for (uint8_t bit = 0; bit < 4; bit++) {
+                if (b & (1u << bit))       lo |= (uint8_t)(3u << (bit * 2));
+                if (b & (1u << (bit + 4))) hi |= (uint8_t)(3u << (bit * 2));
+            }
+            if ((uint16_t)x + col < 128) {
+                gFrameBuffer[dst_line][x + col]     = lo;
+                gFrameBuffer[dst_line + 1][x + col] = hi;
+            }
+        }
+    }
+}
 
 void UI_DisplayMain(void) {
 
@@ -356,37 +388,25 @@ void UI_DisplayMain(void) {
     // Put our Giant-Font MDC intercept card right here
 #ifdef ENABLE_MDC1200
     if (mdc1200_rx_ready_tick_500ms > 0) {
-        char mdc1200_contact[14];
+        sprintf(String, "%04X", mdc1200_unit_id);
+        UI_DisplayFrequency(String, 32, 1, false);
 
-        // Parse if it is a saved contact name or a raw ID string
-        if (mdc1200_contact_find(mdc1200_unit_id, mdc1200_contact))
-        {
-            memcpy(String, mdc1200_contact, 14);
-            String[0] = '/0' ;
-        } else {
-            // Keep it strictly formatted as a 4-digit code so the big font engine doesn't break
-            sprintf(String, "%04X", mdc1200_unit_id);
+#ifdef ENABLE_MDC1200_CONTACT
+        char mdc1200_contact[15] = {0};
+        if (mdc1200_contact_find(mdc1200_unit_id, mdc1200_contact)) {
+            for (int i = 13; i >= 0 && mdc1200_contact[i] == ' '; i--) {
+                mdc1200_contact[i] = '\0';
+            }
+            if (mdc1200_contact[0] != '\0') {
+                draw_contact_2x_bold(mdc1200_contact, 4);
+            }
         }
+#endif
 
-        // Draw a clean small title card row near the top edge
-        UI_PrintStringSmall("MDC CALL ID", 0, 127, 1);
-
-        // 3. THE GIANT FONT RENDERER:
-        // Pass your 4-digit string through the big frequency font engine.
-        // - "String" is your text data.
-        // - 32 is the X-column coordinate (places it beautifully in the horizontal center).
-        // - 3 is the vertical row offset (drops the giant text block right into the center of the display).
-        // - false tells the engine NOT to print a decimal point.
-        UI_DisplayFrequency(String, 32, 3, false);
-
-        // Flush our custom canvas directly to the physical LCD glass
         ST7565_BlitFullScreen();
-
-        // Exit immediately! This stops the radio from processing standard VFO lines
         return;
     }
 #endif
-
 
     if (gLowBattery && !gLowBatteryConfirmed) {
         //低电压
