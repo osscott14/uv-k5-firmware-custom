@@ -2291,47 +2291,18 @@ void enable_msg_rx(const bool enable) {
     if (enable) {
         static const BK4819_RegisterValue_t registers[] = {
             BK4819_REGISTER_VALUE(BK4819_REG_70, 0x00E0),
-            BK4819_REGISTER_VALUE(BK4819_REG_72, 0x3065),
-            BK4819_REGISTER_VALUE(BK4819_REG_58, 0x3F03),
-            BK4819_REGISTER_VALUE(BK4819_REG_5A, 0x7240),
-            BK4819_REGISTER_VALUE(BK4819_REG_5B, 0x99A7),
-            BK4819_REGISTER_VALUE(BK4819_REG_5C, 0x5625),
-            BK4819_REGISTER_VALUE(BK4819_REG_5E, 0x0201),
-            BK4819_REGISTER_VALUE(BK4819_REG_5D, 0x3600),
-            BK4819_REGISTER_VALUE(BK4819_REG_59, 0xC008),
-            BK4819_REGISTER_VALUE(BK4819_REG_59, 0x1008),
-            BK4819_REGISTER_VALUE(BK4819_REG_02, 0x0000),
+            BK4819_REGISTER_VALUE(BK4819_REG_72, 0x3065), // MUST stay 0x3065 (1200 bps FSK clock word!)
+            BK4819_REGISTER_VALUE(BK4819_REG_58, 0x3D03), // FFSK 1200/1800 RX, medium-high gain
+            BK4819_REGISTER_VALUE(BK4819_REG_5A, 0x7240), // Sync bytes 1 & 2
+            BK4819_REGISTER_VALUE(BK4819_REG_5B, 0x99A7), // Sync bytes 3 & 4
+            BK4819_REGISTER_VALUE(BK4819_REG_5C, 0x5625), // CRC disabled
+            BK4819_REGISTER_VALUE(BK4819_REG_5E, 0x0201), // FIFO threshold = 1 word
+            BK4819_REGISTER_VALUE(BK4819_REG_5D, 0x0D00), // 14 bytes after 2-byte sync match (2 sync + 14 payload)
+            BK4819_REGISTER_VALUE(BK4819_REG_59, 0xC008), // Clear FIFOs
+            BK4819_REGISTER_VALUE(BK4819_REG_59, 0x1008), // Enable FSK RX (bit 12 = 1) for MDC RX
+            BK4819_REGISTER_VALUE(BK4819_REG_02, 0x0000), // Clear IRQs
         };
-        // REG_5A .. bytes 0 & 1 sync pattern
-        //
-        // <15:8> sync byte 0
-        // < 7:0> sync byte 1
-//			BK4819_WriteRegister(0x5A, ((uint16_t)mdc1200_sync_suc_xor[0] << 8) | (mdc1200_sync_suc_xor[1] << 0));
-
-        // REG_5B .. bytes 2 & 3 sync pattern
-        //
-        // <15:8> sync byte 2
-        // < 7:0> sync byte 3
-//			BK4819_WriteRegister(0x5B, ((uint16_t)mdc1200_sync_suc_xor[2] << 8) | (mdc1200_sync_suc_xor[3] << 0));
-
-        // disable CRC
-//			BK4819_WriteRegister(0x5C, 0xAA30);   // 10101010 0 0 110000
-
-        // set the almost full threshold
-
-//			{	// packet size .. sync + 14 bytes - size of a single mdc1200 packet
-////				uint16_t size = 1 + (MDC1200_FEC_K * 2);
-//				uint16_t size = 0 + (MDC1200_FEC_K * 2);
-////				size -= (fsk_reg59 & (1u << 3)) ? 4 : 2;
-//				size = ((size + 1) / 2) * 2;             // round up to even, else FSK RX doesn't work
-//				BK4819_WriteRegister(0x5D, ((size - 1) << 8));
-//			}
         BK4819_WriteRegisterGroup(registers, ARRAY_SIZE(registers));
-
-//			BK4819_RX_TurnOn();
-
-        // enable interrupts
-//			BK4819_WriteRegister(0x3F, BK4819_ReadRegister(0x3F) | BK4819_REG_3F_FSK_RX_SYNC | BK4819_REG_3F_FSK_RX_FINISHED | BK4819_REG_3F_FSK_FIFO_ALMOST_FULL);
     } else {
         BK4819_WriteRegister(0x70, 0);
         BK4819_WriteRegister(0x58, 0);

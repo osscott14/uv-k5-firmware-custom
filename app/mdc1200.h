@@ -96,10 +96,14 @@ extern uint8_t mdc1200_op;
 extern uint8_t mdc1200_arg;
 extern uint16_t mdc1200_unit_id;
 
+extern volatile uint8_t gDosMuteTimer_10ms;  // EDIT SB
+
 bool mdc1200_contact_find(uint16_t mdc_id, char *contact);
 
 extern uint8_t mdc1200_rx_buffer[5 + (MDC1200_FEC_K * 2)];
 extern unsigned int mdc1200_rx_buffer_index;
+extern volatile uint8_t gDosMuteTimer_10ms;
+extern volatile uint8_t gDosPreIdDelay_10ms;
 
 bool MDC1200_process_rx_data(const void *buffer, const unsigned int size, uint8_t *op, uint8_t *arg, uint16_t *unit_id);
 

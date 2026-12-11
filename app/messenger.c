@@ -25,7 +25,6 @@
 bool stop_mdc_flag=0;
 
 
-
 //bool stop_mdc_rx=0;
 enum {
     MAX_MSG_LENGTH = TX_MSG_LENGTH - 1,
@@ -593,47 +592,48 @@ void  MSG_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) {
 #endif
 
 void solve_sign(const uint16_t interrupt_bits) {
-
-
-    //const uint16_t rx_sync_flags   = BK4819_ReadRegister(BK4819_REG_0B);
-
     const bool rx_sync = (interrupt_bits & BK4819_REG_02_FSK_RX_SYNC) ? true : false;
     const bool rx_fifo_almost_full = (interrupt_bits & BK4819_REG_02_FSK_FIFO_ALMOST_FULL) ? true : false;
     const bool rx_finished = (interrupt_bits & BK4819_REG_02_FSK_RX_FINISHED) ? true : false;
 
     const uint16_t rx_sync_flags = BK4819_ReadRegister(0x0B);
-#if defined(ENABLE_MDC1200)||defined(ENABLE_MESSENGER)
-
+#if defined(ENABLE_MDC1200) || defined(ENABLE_MESSENGER)
     const bool rx_sync_neg = (rx_sync_flags & (1u << 7)) ? true : false;
 #endif
+
     if (rx_sync) {
 #ifdef ENABLE_MESSENGER
-
         gFSKWriteIndex = 0;
-//        memset(msgFSKBuffer, 0, sizeof(msgFSKBuffer));
         msgStatus = RECEIVING;
-
 #endif
 #ifdef ENABLE_MDC1200
-        mdc1200_rx_buffer_index = 0;
+        // Motorola DOS: Mute speaker immediately upon sync detection
+        gDosPreIdDelay_10ms = 0;
+        gDosMuteTimer_10ms = 14; // 140 ms failsafe timeout (16 remaining bytes take ~107 ms @ 1200 bps)
+        gEnableSpeaker = false;
+        AUDIO_AudioPathOff();
 
-        {
-//            memset(mdc1200_rx_buffer, 0, sizeof(mdc1200_rx_buffer));
-            for (unsigned int  i = 0; i < sizeof(mdc1200_sync_suc_xor); i++)
-                mdc1200_rx_buffer[mdc1200_rx_buffer_index++] = mdc1200_sync_suc_xor[i] ^ (rx_sync_neg ? 0xFF : 0x00);
-        }
+        mdc1200_rx_buffer_index = 0;
+        for (unsigned int i = 0; i < sizeof(mdc1200_sync_suc_xor); i++)
+            mdc1200_rx_buffer[mdc1200_rx_buffer_index++] = mdc1200_sync_suc_xor[i] ^ (rx_sync_neg ? 0xFF : 0x00);
 #endif
     }
 
-    if (rx_fifo_almost_full) {
-        const uint16_t count = BK4819_ReadRegister(BK4819_REG_5E) & (7u << 0);  // almost full threshold
-#if defined(ENABLE_MDC1200)||defined(ENABLE_MESSENGER)
+    if (rx_fifo_almost_full || rx_finished) {
+        uint16_t count = BK4819_ReadRegister(BK4819_REG_5E) & (7u << 0);  // almost full threshold
+        if (rx_finished && count == 0)
+            count = 1; // Ensure trailing word is drained if rx_finished fires on exact boundary
+
+#if defined(ENABLE_MDC1200) || defined(ENABLE_MESSENGER)
         // Fetch the FIFO once and pass each word to the enabled decoders.
         for (uint16_t i = 0; i < count; i++) {
+#ifndef ENABLE_MESSENGER
+            if (mdc1200_rx_buffer_index >= sizeof(mdc1200_rx_buffer))
+                break;
+#endif
             const uint16_t reg = BK4819_ReadRegister(0x5F);
 #ifdef ENABLE_MDC1200
             const uint16_t word = reg ^ (rx_sync_neg ? 0xFFFF : 0x0000);
-
 
             if (mdc1200_rx_buffer_index < sizeof(mdc1200_rx_buffer))
                 mdc1200_rx_buffer[mdc1200_rx_buffer_index++] = (word >> 0) & 0xff;
@@ -642,7 +642,6 @@ void solve_sign(const uint16_t interrupt_bits) {
                 mdc1200_rx_buffer[mdc1200_rx_buffer_index++] = (word >> 8) & 0xff;
 #endif
 #ifdef ENABLE_MESSENGER
-
             if (gFSKWriteIndex < MSG_PACKET_LENGTH)
                 msgFSKBuffer[gFSKWriteIndex++] = validate_char((reg >> 0) & 0xff);
             if (gFSKWriteIndex < MSG_PACKET_LENGTH)
@@ -650,14 +649,11 @@ void solve_sign(const uint16_t interrupt_bits) {
 #endif
         }
 #ifdef ENABLE_MESSENGER
-
-        msgFSKBuffer[gFSKWriteIndex]='\0';
+        msgFSKBuffer[gFSKWriteIndex] = '\0';
 #endif
 
 #ifdef ENABLE_MDC1200
         if (mdc1200_rx_buffer_index >= sizeof(mdc1200_rx_buffer)) {
-
-
             if (MDC1200_process_rx_data(
                     mdc1200_rx_buffer,
                     mdc1200_rx_buffer_index,
@@ -666,73 +662,84 @@ void solve_sign(const uint16_t interrupt_bits) {
                     &mdc1200_unit_id)) {
                 mdc1200_rx_ready_tick_500ms = 2 * 5;  // 5 second MDC display time
                 gUpdateDisplay = true;
-
             }
 
             mdc1200_rx_buffer_index = 0;
+
+            // Motorola DOS: Burst decoded; immediately unmute speaker if still in RX
+            if (gDosMuteTimer_10ms > 0) {
+                gDosMuteTimer_10ms = 0;
+                if (gCurrentFunction == FUNCTION_RECEIVE) {
+                    AUDIO_AudioPathOn();
+                    gEnableSpeaker = true;
+                }
+            }
         }
 #endif
 #endif
     }
 
     if (rx_finished) {
-
         const uint16_t fsk_reg59 =
                 BK4819_ReadRegister(BK4819_REG_59) & ~((1u << 15) | (1u << 14) | (1u << 12) | (1u << 11));
 
         BK4819_WriteRegister(BK4819_REG_59, (1u << 15) | (1u << 14) | fsk_reg59);
         BK4819_WriteRegister(BK4819_REG_59, (1u << 12) | fsk_reg59);
-#ifdef ENABLE_MESSENGER
 
+#ifdef ENABLE_MDC1200
+        mdc1200_rx_buffer_index = 0;
+        if (gDosMuteTimer_10ms > 0) {
+            gDosMuteTimer_10ms = 0;
+            if (gCurrentFunction == FUNCTION_RECEIVE) {
+                gEnableSpeaker = true;
+                AUDIO_AudioPathOn();
+            }
+        }
+#endif
+
+#ifdef ENABLE_MESSENGER
         msgStatus = READY;
 
-//        if (gFSKWriteIndex > 2) {
-
-            // If there's three 0x1b bytes, then it's a service message
-            if (msgFSKBuffer[2] == 0x1b && msgFSKBuffer[3] == 0x1b && msgFSKBuffer[4] == 0x1b) {
+        // If there's three 0x1b bytes, then it's a service message
+        if (msgFSKBuffer[2] == 0x1b && msgFSKBuffer[3] == 0x1b && msgFSKBuffer[4] == 0x1b) {
 #ifdef ENABLE_MESSENGER_DELIVERY_NOTIFICATION
-                // If the next 4 bytes are "RCVD", then it's a delivery notification
-                if (msgFSKBuffer[5] == 'R' && msgFSKBuffer[6] == 'C' && msgFSKBuffer[7] == 'V' && msgFSKBuffer[8] == 'D') {
-                    if (msgHistoryCount > 0) {
-                        char *line = rxMessage[msgHistoryCount - 1];
-                        if (line[0] == '>')
-                            line[0] = '+';
-                    }
+            // If the next 4 bytes are "RCVD", then it's a delivery notification
+            if (msgFSKBuffer[5] == 'R' && msgFSKBuffer[6] == 'C' && msgFSKBuffer[7] == 'V' && msgFSKBuffer[8] == 'D') {
+                if (msgHistoryCount > 0) {
+                    char *line = rxMessage[msgHistoryCount - 1];
+                    if (line[0] == '>')
+                        line[0] = '+';
+                }
+                gUpdateStatus = true;
+                gUpdateDisplay = true;
+            }
+#endif
+        } else {
+            bool show_flag = 0;
+            if (msgFSKBuffer[0] == 'M' && msgFSKBuffer[1] == 'S') {
+                show_flag = 1;
+                MSG_AddHistory('<', (char *)&msgFSKBuffer[2]);
+                MSG_Send("\x1b\x1b\x1bRCVD", 7, MSG_TX_SERVICE);
+            }
+
+            if (show_flag) {
+                if (gScreenToDisplay != DISPLAY_MSG) {
+                    hasNewMessage = 1;
                     gUpdateStatus = true;
                     gUpdateDisplay = true;
-                }
-#endif
-            } else {
-                bool show_flag=0;
-                if (msgFSKBuffer[0] == 'M' && msgFSKBuffer[1] == 'S')
-                {
-                    show_flag=1;
-                    MSG_AddHistory('<', (char *)&msgFSKBuffer[2]);
-                    MSG_Send("\x1b\x1b\x1bRCVD", 7, MSG_TX_SERVICE);
-
-                }
-
-                if(show_flag){
-                    if ( gScreenToDisplay != DISPLAY_MSG ) {
-                        hasNewMessage = 1;
-                        gUpdateStatus = true;
-                        gUpdateDisplay = true;
 #ifdef ENABLE_MESSENGER_NOTIFICATION
-                        gPlayMSGRing = true;
+                    gPlayMSGRing = true;
 #endif
-                    }
-                    else {
-                        gUpdateDisplay = true;
-                    }
-                    msgComposeMode = MSG_VIEW_HISTORY;
-                    hasNewMessage = 0;
-                    GUI_SelectNextDisplay(DISPLAY_MSG);
+                } else {
+                    gUpdateDisplay = true;
                 }
+                msgComposeMode = MSG_VIEW_HISTORY;
+                hasNewMessage = 0;
+                GUI_SelectNextDisplay(DISPLAY_MSG);
             }
-//        }
+        }
 
         gFSKWriteIndex = 0;
-
 #endif
     }
 }

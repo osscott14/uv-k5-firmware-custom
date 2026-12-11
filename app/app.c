@@ -443,8 +443,20 @@ void APP_StartListening(FUNCTION_Type_t function) {
 
     // clear the other vfo's rssi level (to hide the antenna symbol)
     gVFO_RSSI_bar_level[!vfo] = 0;
+#ifdef ENABLE_MDC1200
+    // Motorola DOS: Apply 250 ms Pre-ID blanking window only when current channel is set to an MDC mode
+    
+    if (function == FUNCTION_RECEIVE) {
+        gDosPreIdDelay_10ms = 25; // 250 ms blanking window for Motorola Pre-ID (BOT)
+        gEnableSpeaker = false;
+    } else {
+        AUDIO_AudioPathOn();
+        gEnableSpeaker = true;
+    }
+#else
     AUDIO_AudioPathOn();
     gEnableSpeaker = true;
+#endif
 
     BACKLIGHT_TurnOn();
 
@@ -1098,6 +1110,24 @@ void APP_TimeSlice10ms(void) {
 #ifdef ENABLE_MESSENGER
     if (keyTickCounter <= MSG_KEY_TIMEOUT_TICKS)
         keyTickCounter++;
+#endif
+#ifdef ENABLE_MDC1200
+    if (gDosPreIdDelay_10ms > 0) {
+        gDosPreIdDelay_10ms--;
+        if (gDosPreIdDelay_10ms == 0 && gDosMuteTimer_10ms == 0 && gCurrentFunction == FUNCTION_RECEIVE) {
+            AUDIO_AudioPathOn();
+            gEnableSpeaker = true;
+        }
+    }
+
+    if (gDosMuteTimer_10ms > 0) {
+        gDosPreIdDelay_10ms = 0; // Sync arrived; cancel initial window and let DOS mute timer control unmute
+        gDosMuteTimer_10ms--;
+        if (gDosMuteTimer_10ms == 0 && gCurrentFunction == FUNCTION_RECEIVE) {
+            AUDIO_AudioPathOn();
+            gEnableSpeaker = true;
+        }
+    }
 #endif
 #ifdef ENABLE_BOOT_BEEPS
     if (boot_counter_10ms > 0 && (boot_counter_10ms % 25) == 0) {

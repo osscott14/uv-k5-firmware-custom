@@ -13,6 +13,7 @@ const uint8_t mdc1200_sync[5] = {0x07, 0x09, 0x2a, 0x44, 0x6f};
 
 const uint8_t mdc1200_sync_suc_xor[5] = {0xfb, 0x72, 0x40, 0x99, 0xa7};
 
+volatile uint8_t gDosMuteTimer_10ms = 0;
 
 void error_correction(void *data) {    // can correct up to 3 or 4 corrupted bits (I think)
 
@@ -375,6 +376,8 @@ bool MDC1200_process_rx_data(
 
 uint8_t mdc1200_rx_buffer[5 + (MDC1200_FEC_K * 2)];
 unsigned int mdc1200_rx_buffer_index = 0;
+
+volatile uint8_t gDosPreIdDelay_10ms = 0;
 
 uint8_t mdc1200_op;
 uint8_t mdc1200_arg;
